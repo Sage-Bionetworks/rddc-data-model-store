@@ -1,7 +1,7 @@
 """Read an OBO release into the rows of a snapshot's tables."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import obonet
@@ -12,20 +12,26 @@ SYNONYM = re.compile(
     r'^"((?:[^"\\]|\\.)*)"\s+(EXACT|BROAD|NARROW|RELATED)'
     r'(?:\s+([^\s\[]+))?\s*\[(.*)\]')
 QUOTED = re.compile(r'^"((?:[^"\\]|\\.)*)"')
-SOURCE = re.compile(r'source="([^"]+)"')
-# MONDO qualifies cross-references with the kind of match. "MONDO is
-# narrower than the source" means the source term is broader.
-MONDO_QUALIFIERS = {
-    "MONDO:equivalentTo": "skos:exactMatch",
-    "MONDO:mondoIsNarrowerThanSource": "skos:broadMatch",
-    "MONDO:mondoIsBroaderThanSource": "skos:narrowMatch",
-}
 SKOS_MATCHES = {"skos:exactMatch", "skos:broadMatch", "skos:narrowMatch",
                 "skos:closeMatch", "skos:relatedMatch"}
 
 
-def read(paths: list[Path], prefix: str) -> Iterator[tuple[str, tuple]]:
-    """Yield (table, row) pairs for the terms of an OBO file with a prefix."""
+def xref_mapping(modifier: str | None) -> tuple[str, str]:
+    """Return the predicate and justification of a cross-reference mapping.
+
+    The modifier is the text in braces after the cross-reference, if any.
+    """
+    return "oboinowl:hasDbXref", "semapv:UnspecifiedMatching"
+
+
+def read(paths: list[Path], prefix: str,
+         xref_mapping: Callable[[str | None], tuple[str, str]] = xref_mapping
+         ) -> Iterator[tuple[str, tuple]]:
+    """Yield (table, row) pairs for the terms of an OBO file with a prefix.
+
+    A source whose cross-references state the kind of match passes its own
+    xref_mapping.
+    """
     (path,) = [p for p in paths if p.suffix == ".obo"]
     graph = obonet.read_obo(path, ignore_obsolete=False,
                             include_clauses=True)
@@ -34,11 +40,12 @@ def read(paths: list[Path], prefix: str) -> Iterator[tuple[str, tuple]]:
         curie = normalize_curie(node)
         # Nodes only referenced by other terms have no clauses
         if curie and curie.startswith(f"{prefix}:") and "_clauses" in data:
-            yield from _term_rows(curie, data["_clauses"], typedefs)
+            yield from _term_rows(curie, data["_clauses"], typedefs,
+                                  xref_mapping)
 
 
-def _term_rows(curie: str, clauses: dict, typedefs: dict
-               ) -> Iterator[tuple[str, tuple]]:
+def _term_rows(curie: str, clauses: dict, typedefs: dict,
+               xref_mapping: Callable) -> Iterator[tuple[str, tuple]]:
     def values(tag):
         return [clause["value"] for clause in clauses.get(tag, [])]
 
@@ -69,19 +76,10 @@ def _term_rows(curie: str, clauses: dict, typedefs: dict
         target = normalize_curie(clause["value"].split()[0])
         if not target:
             continue
-        qualifiers = SOURCE.findall(clause["trailing_modifier"] or "")
-        predicates = {MONDO_QUALIFIERS[q] for q in qualifiers
-                      if q in MONDO_QUALIFIERS}
-        # A cross-reference with conflicting qualifiers stays untyped
-        if len(predicates) == 1:
-            mapping = (predicates.pop(), target,
-                       "semapv:ManualMappingCuration")
-        else:
-            mapping = ("oboinowl:hasDbXref", target,
-                       "semapv:UnspecifiedMatching")
-        if mapping[:2] not in mapped:
-            mapped.add(mapping[:2])
-            yield "mapping", (curie, *mapping)
+        predicate, justification = xref_mapping(clause["trailing_modifier"])
+        if (predicate, target) not in mapped:
+            mapped.add((predicate, target))
+            yield "mapping", (curie, predicate, target, justification)
     for value in values("property_value"):
         predicate, _, rest = value.partition(" ")
         if predicate in SKOS_MATCHES:

@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from rddc_dms.adapters import ADAPTERS
+from rddc_dms.adapters import ADAPTERS, obo
 from rddc_dms.model import raw_key
 
 
@@ -61,6 +61,18 @@ def test_obo_mondo_qualifiers_and_relations(releases):
         ("mondo:0005148", "rdfs:subClassOf", "mondo:0000001"),
         ("mondo:0005148", "ro:0004003", "hgnc:6091"),
     ]
+
+
+def test_obo_reads_mondo_xrefs_untyped(releases):
+    manifest = releases.get_json(raw_key("mondo", "2026-11-03",
+                                         "manifest.json"))
+    paths = [releases.get(raw_key("mondo", "2026-11-03", f["name"]))
+             for f in manifest["files"]]
+    mappings = [row for table, row in obo.read(paths, "mondo")
+                if table == "mapping"]
+    assert ("mondo:0005148", "oboinowl:hasDbXref", "icd10cm:E11",
+            "semapv:UnspecifiedMatching") in mappings
+    assert not any(row[1] == "skos:narrowMatch" for row in mappings)
 
 
 def test_rxnorm(releases):

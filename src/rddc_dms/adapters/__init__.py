@@ -5,11 +5,11 @@ files of a release and yields (table, row) pairs, with rows in the column
 order of rddc_dms.model.TABLES.
 """
 
-from rddc_dms.adapters import obo, rxnorm, snomedct
+from rddc_dms.adapters import mondo, obo, rxnorm, snomedct
 
 ADAPTERS = {
     "hp": obo,
-    "mondo": obo,
+    "mondo": mondo,
     "rxnorm": rxnorm,
     "snomedct": snomedct,
 }
