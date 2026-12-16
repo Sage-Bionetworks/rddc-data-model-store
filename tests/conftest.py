@@ -224,6 +224,8 @@ def releases(tmp_path, store) -> LocalStore:
     with zipfile.ZipFile(rxnorm, "w") as archive:
         for name, lines in RXNORM_FILES.items():
             archive.writestr(f"rrf/{name}", "".join(lines))
+            # The release also contains the prescribable subset
+            archive.writestr(f"prescribe/rrf/{name}", "".join(lines[:1]))
     snomed = source / "SnomedCT_US1000124_20260901T120000Z.zip"
     with zipfile.ZipFile(snomed, "w") as archive:
         for name, text in SNOMED_FILES.items():

@@ -1,6 +1,7 @@
 """Files in a local directory or an S3 bucket, written once, never replaced."""
 
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -43,11 +44,20 @@ class LocalStore(Store):
         return (self.root / key).exists()
 
     def put(self, key: str, path: Path) -> None:
-        """Copy a file to a key, raising FileExistsError if the key exists."""
+        """Copy a file to a key, raising FileExistsError if the key exists.
+
+        The file is copied next to the key and then linked to it, so an
+        interrupted copy leaves nothing at the key.
+        """
         target = self.root / key
         target.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "rb") as source, open(target, "xb") as out:
-            shutil.copyfileobj(source, out)
+        partial = target.with_name(target.name + ".partial")
+        try:
+            with open(path, "rb") as source, open(partial, "wb") as out:
+                shutil.copyfileobj(source, out)
+            os.link(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
 
     def get(self, key: str) -> Path:
         """Return a local path of the file at a key."""

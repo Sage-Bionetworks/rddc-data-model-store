@@ -82,8 +82,6 @@ def _atoms(archive: zipfile.ZipFile) -> Iterator[dict]:
 def _rrf(archive: zipfile.ZipFile, name: str, columns: list[str]
          ) -> Iterator[dict]:
     """Yield the rows of an RRF file in the archive as dicts."""
-    (member,) = [m for m in archive.namelist()
-                 if m.rsplit("/", 1)[-1] == name]
-    with archive.open(member) as file:
+    with archive.open(f"rrf/{name}") as file:
         for line in io.TextIOWrapper(file, encoding="utf-8"):
             yield dict(zip(columns, line.rstrip("\r\n").split("|")))

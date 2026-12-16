@@ -1,9 +1,12 @@
 """Tests of fetching releases, with the network replaced by a fake fetcher."""
 
+import shutil
+import subprocess
+
 import pytest
 from conftest import HP_OBO, entry
 
-from rddc_dms import fetch
+from rddc_dms import __version__, code_version, fetch
 from rddc_dms.fetch import Release
 from rddc_dms.model import raw_key
 
@@ -83,3 +86,31 @@ def test_store_never_overwrites(store, tmp_path):
     store.put("x.txt", path)
     with pytest.raises(FileExistsError):
         store.put("x.txt", path)
+
+
+def test_write_interrupted_within_a_file_can_be_retried(store, tmp_path,
+                                                        monkeypatch):
+    path = tmp_path / "hp.obo"
+    path.write_text(HP_OBO)
+
+    def interrupted(source, out):
+        out.write(b"half")
+        raise OSError("interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copyfileobj", interrupted)
+        with pytest.raises(OSError, match="interrupted"):
+            fetch.upload(store, entry("hp"), "2026-09-01", [path], "MANUAL",
+                         [])
+    assert store.keys("") == []
+    fetch.upload(store, entry("hp"), "2026-09-01", [path], "MANUAL", [])
+    assert store.get(raw_key("hp", "2026-09-01", "hp.obo")).read_text() == (
+        HP_OBO)
+
+
+def test_code_version_without_git(monkeypatch):
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    assert code_version() == f"rddc-dms {__version__}"

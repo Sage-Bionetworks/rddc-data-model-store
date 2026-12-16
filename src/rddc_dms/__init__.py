@@ -9,12 +9,17 @@ __version__ = "0.1.0"
 
 def code_version() -> str:
     """Return the package version and, in a git checkout, the commit."""
-    result = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).parent,
-        capture_output=True, text=True, check=False)
+    version = f"rddc-dms {__version__}"
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=Path(__file__).parent, capture_output=True, text=True,
+            check=False)
+    except OSError:
+        return version
     if result.returncode:
-        return f"rddc-dms {__version__}"
-    return f"rddc-dms {__version__} (git {result.stdout.strip()})"
+        return version
+    return f"{version} (git {result.stdout.strip()})"
 
 
 def utc_now() -> str:
