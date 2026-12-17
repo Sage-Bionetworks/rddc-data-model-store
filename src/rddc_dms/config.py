@@ -3,7 +3,8 @@
 import os
 from pathlib import Path
 
-DATA_DIR = Path.home() / ".data" / "rddc_dms"
+# The directory of local files when DMS_HOME is not set
+DEFAULT_HOME = Path.home() / ".data" / "rddc_dms"
 
 # The RDDC standards registry at a fixed rddc-model commit
 REGISTRY_URL = (
@@ -12,18 +13,22 @@ REGISTRY_URL = (
     "src/data/standards_registry.yaml"
 )
 
-DEFAULTS = {
-    # A local directory or an s3://bucket/prefix URL
-    "DMS_STORE": str(DATA_DIR / "store"),
-    "DMS_DATABASE_URL": "postgresql:///rddc_dms",
-    # A URL or local path of the standards registry
-    "DMS_REGISTRY": REGISTRY_URL,
-    # JSON file mapping API tokens to {"user": ...}
-    "DMS_TOKENS": str(DATA_DIR / "tokens.json"),
-    "UMLS_API_KEY": None,
-}
+
+def home() -> Path:
+    """Return the directory of local files, DMS_HOME or DEFAULT_HOME."""
+    return Path(os.environ.get("DMS_HOME", DEFAULT_HOME))
 
 
 def get(name: str) -> str | None:
     """Return a setting from the environment, or its default."""
-    return os.environ.get(name, DEFAULTS[name])
+    defaults = {
+        # A local directory or an s3://bucket/prefix URL
+        "DMS_STORE": str(home() / "store"),
+        "DMS_DATABASE_URL": "postgresql:///rddc_dms",
+        # A URL or local path of the standards registry
+        "DMS_REGISTRY": REGISTRY_URL,
+        # JSON file mapping API tokens to {"user": ...}
+        "DMS_TOKENS": str(home() / "tokens.json"),
+        "UMLS_API_KEY": None,
+    }
+    return os.environ.get(name, defaults[name])

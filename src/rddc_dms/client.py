@@ -2,7 +2,7 @@
 
 from urllib.parse import quote
 
-import httpx
+import requests
 
 
 class DmsError(Exception):
@@ -26,9 +26,10 @@ class Client:
     """
 
     def __init__(self, url: str, token: str, release_set: str,
-                 http: httpx.Client | None = None):
-        """Connect to the API at a URL, optionally through a given client."""
-        self.http = http or httpx.Client(base_url=url, timeout=60)
+                 http: requests.Session | None = None):
+        """Connect to the API at a URL, optionally through a given session."""
+        self.url = url.rstrip("/")
+        self.http = http or requests.Session()
         self.http.headers["Authorization"] = f"Bearer {token}"
         self.release_set = release_set
 
@@ -38,8 +39,9 @@ class Client:
 
     def terms(self, curies: list[str]) -> dict:
         """Return records of concepts, and errors for CURIEs without one."""
-        return self._check(self.http.post("/terms", json={
-            "release_set": self.release_set, "curies": curies}))
+        return self._check(self.http.post(
+            f"{self.url}/terms", timeout=60,
+            json={"release_set": self.release_set, "curies": curies}))
 
     def ancestors(self, curie: str) -> list[dict]:
         """Return the ancestors of a concept, nearest first."""
@@ -61,11 +63,12 @@ class Client:
 
     def _get(self, path: str, **params) -> dict:
         return self._check(self.http.get(
-            path, params={"release_set": self.release_set, **params}))
+            f"{self.url}{path}", timeout=60,
+            params={"release_set": self.release_set, **params}))
 
     @staticmethod
-    def _check(response: httpx.Response) -> dict:
-        if response.is_error:
+    def _check(response: requests.Response) -> dict:
+        if response.status_code >= 400:
             raise DmsError(response.status_code, response.json())
         return response.json()
 

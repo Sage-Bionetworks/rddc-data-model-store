@@ -9,7 +9,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
+import requests
 
 from rddc_dms import code_version, config, utc_now
 from rddc_dms.model import raw_key, sha256
@@ -35,7 +35,7 @@ def find_github_release(entry: dict, version: str | None) -> Release:
     prefix = entry["bioregistryPrefix"]
     if version is None:
         repo = entry["releaseApiUrls"][0].split("/releases")[0]
-        response = httpx.get(f"{repo}/releases/latest")
+        response = requests.get(f"{repo}/releases/latest", timeout=60)
         response.raise_for_status()
         version = response.json()["tag_name"].removeprefix("v")
     url = (f"https://purl.obolibrary.org/obo/{prefix}/releases/{version}/"
@@ -54,8 +54,8 @@ def find_uts_release(entry: dict, version: str | None) -> Release:
     if not url.startswith(UTS_RELEASES):
         raise ValueError(f"Not a UTS release API URL: {url}")
     params = {"current": "true"} if version is None else {}
-    # Merged with the query of the registry URL, which names the release type
-    response = httpx.get(httpx.URL(url).copy_merge_params(params))
+    # Added to the query of the registry URL, which names the release type
+    response = requests.get(url, params=params, timeout=60)
     response.raise_for_status()
     for record in response.json():
         if version in (None, record["releaseVersion"]):
@@ -71,7 +71,7 @@ def download_uts(release: Release, path: Path) -> None:
         raise ValueError("Set UMLS_API_KEY to download from UTS")
     try:
         _stream(UTS_DOWNLOAD, {"url": release.url, "apiKey": key}, path)
-    except httpx.HTTPStatusError as error:
+    except requests.HTTPError as error:
         # Raised without the original error, whose URL contains the key
         status = error.response.status_code
         raise RuntimeError(f"UTS download of {release.url} failed with "
@@ -147,9 +147,9 @@ def upload(store: Store, entry: dict, version: str, paths: list[Path],
 
 
 def _stream(url: str, params: dict, path: Path) -> None:
-    with httpx.stream("GET", url, params=params, follow_redirects=True,
+    with requests.get(url, params=params, stream=True,
                       timeout=60) as response:
         response.raise_for_status()
         with open(path, "wb") as file:
-            for chunk in response.iter_bytes(1 << 20):
+            for chunk in response.iter_content(1 << 20):
                 file.write(chunk)

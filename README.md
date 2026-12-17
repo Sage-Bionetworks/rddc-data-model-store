@@ -40,12 +40,16 @@ and runs with `uvicorn --factory rddc_dms.api:create_app`.
 
 ## Configuration
 
+`DMS_HOME` contains the default store and token file, the downloaded
+registry, and the local copies of files read from an S3 store.
+
 | Variable | Content |
 |---|---|
-| `DMS_STORE` | local directory or `s3://bucket/prefix` for releases and snapshots |
+| `DMS_HOME` | directory of local files, by default `~/.data/rddc_dms` |
+| `DMS_STORE` | local directory or `s3://bucket/prefix` for releases and snapshots, by default `$DMS_HOME/store` |
 | `DMS_DATABASE_URL` | Postgres database |
 | `DMS_REGISTRY` | URL or path of the standards registry, by default at a fixed rddc-model commit |
-| `DMS_TOKENS` | JSON file of API tokens, `{"TOKEN": {"user": "NAME"}}` |
+| `DMS_TOKENS` | JSON file of API tokens, `{"TOKEN": {"user": "NAME"}}`, by default `$DMS_HOME/tokens.json` |
 | `UMLS_API_KEY` | UTS API key, for resources distributed by the NLM |
 
 ## Usage

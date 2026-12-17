@@ -24,12 +24,13 @@ logger = logging.getLogger(__name__)
 def main():
     """Fetch, build and load versioned ontologies and terminologies.
 
-    Settings are read from environment variables: DMS_STORE (a directory or
-    s3:// URL), DMS_DATABASE_URL, DMS_REGISTRY, DMS_TOKENS and UMLS_API_KEY.
+    Settings are read from environment variables: DMS_HOME (local files,
+    by default ~/.data/rddc_dms), DMS_STORE (a directory or s3:// URL),
+    DMS_DATABASE_URL, DMS_REGISTRY, DMS_TOKENS and UMLS_API_KEY.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    # httpx logs request URLs, which can contain the UMLS API key
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # urllib3 logs request URLs, which can contain the UMLS API key
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 
 @main.command()

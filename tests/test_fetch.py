@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 import pytest
+import requests
 from conftest import HP_OBO, entry
 
 from rddc_dms import __version__, code_version, fetch
@@ -52,8 +53,12 @@ def test_uts_release_query_keeps_the_release_type(monkeypatch):
                      "downloadUrl": "https://example.org/f.zip",
                      "current": True}]
 
-    monkeypatch.setattr(fetch.httpx, "get",
-                        lambda url: requested.append(str(url)) or Response())
+    def get(url, params, timeout):
+        prepared = requests.Request("GET", url, params=params).prepare()
+        requested.append(prepared.url)
+        return Response()
+
+    monkeypatch.setattr(requests, "get", get)
     url = "https://uts-ws.nlm.nih.gov/releases?releaseType=rxnorm-full"
     release = fetch.find_uts_release({"releaseApiUrls": [url]}, None)
     assert release.version == "2026-12-07"

@@ -84,7 +84,7 @@ class S3Store(Store):
         self.client = boto3.client("s3")
         self.bucket = bucket
         self.prefix = prefix
-        self.cache = config.DATA_DIR / "cache" / bucket / prefix
+        self.cache = config.home() / "cache" / bucket / prefix
 
     def _key(self, key: str) -> str:
         return f"{self.prefix}/{key}" if self.prefix else key
