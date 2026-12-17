@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rddc-dms"
+version = "0.1.0"
+description = "Versioned ontologies and terminologies for the RDDC Data Model Store."
+readme = "README.md"
+requires-python = ">=3.10"
+# The base package contains the data model and storage, used by every part
+dependencies = ["bioregistry"]
+
+[project.optional-dependencies]
+# Serving the HTTP API
+api = ["fastapi", "psycopg[binary]", "psycopg-pool", "uvicorn"]
+# Fetching releases, building snapshots and loading them, with rddc-dms
+pipeline = ["click", "obonet>=1.3", "psycopg[binary]", "pyyaml",
+            "requests"]
+# Storage in S3, with conditional writes (IfNoneMatch)
+s3 = ["boto3>=1.35.10"]
+# The Python client of the API
+client = ["requests"]
+# httpx is required by the FastAPI test client
+tests = ["rddc-dms[api,pipeline,s3,client]", "httpx", "pytest"]
+
+[project.scripts]
+rddc-dms = "rddc_dms.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+rddc_dms = ["schema.sql"]
